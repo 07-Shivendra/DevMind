@@ -1,0 +1,57 @@
+{{- if .Values.scheduler.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-sync-repos
+spec:
+  schedule: {{ .Values.scheduler.syncSchedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: sync-repos
+              image: curlimages/curl:8.10.1
+              env:
+                - name: DEVMIND_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secretRef }}
+                      key: SCHEDULER_API_KEY
+              command:
+                - sh
+                - -c
+                - >
+                  curl -f -X POST http://{{ .Release.Name }}-backend/api/v1/admin/sync-all-repositories
+                  -H "X-API-Key: $DEVMIND_API_KEY"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-pull-metrics
+spec:
+  schedule: {{ .Values.scheduler.metricsSchedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: pull-metrics
+              image: curlimages/curl:8.10.1
+              env:
+                - name: DEVMIND_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secretRef }}
+                      key: SCHEDULER_API_KEY
+              command:
+                - sh
+                - -c
+                - >
+                  curl -f -X POST http://{{ .Release.Name }}-backend/api/v1/admin/pull-all-metrics
+                  -H "X-API-Key: $DEVMIND_API_KEY"
+{{- end }}

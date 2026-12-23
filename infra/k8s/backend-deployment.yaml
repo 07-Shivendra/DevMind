@@ -1,0 +1,77 @@
+# Reference manifest for the backend only, kept for anyone who wants to see
+# a plain (non-Helm) k8s Deployment. The maintained deployment path is the
+# Helm chart at infra/helm/devmind — it covers frontend + ingress + SSE
+# proxy config too, which this file doesn't.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devmind-backend
+  labels:
+    app: devmind-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: devmind-backend
+  template:
+    metadata:
+      labels:
+        app: devmind-backend
+    spec:
+      containers:
+        - name: backend
+          image: devmind-backend:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: devmind-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health/ready
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health/live
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: devmind-backend
+spec:
+  selector:
+    app: devmind-backend
+  ports:
+    - port: 80
+      targetPort: 8000
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: devmind-backend-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: devmind-backend
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

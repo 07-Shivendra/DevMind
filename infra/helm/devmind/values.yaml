@@ -1,0 +1,68 @@
+# Default values for the DevMind chart. Override per-environment with
+# -f values-staging.yaml / -f values-production.yaml (not included — create
+# one per environment rather than sprinkling `--set` flags across CI, so the
+# full config for an environment is reviewable in a single diff).
+
+backend:
+  image:
+    repository: devmind-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 3
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  port: 8000
+
+frontend:
+  image:
+    repository: devmind-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  port: 3000
+
+ingress:
+  enabled: true
+  className: nginx
+  host: devmind.example.com
+  tls:
+    enabled: true
+    secretName: devmind-tls
+
+# External dependencies (Postgres, Redis, Qdrant, Neo4j) are assumed to be
+# managed separately in production (RDS, ElastiCache, a managed Qdrant/Neo4j,
+# or their own StatefulSets) — this chart intentionally does not bundle them
+# as subcharts, because coupling app releases to stateful infra releases is
+# how you end up afraid to deploy. Point at them via secretRef below.
+secretRef: devmind-secrets
+
+scheduler:
+  # CronJobs hitting /admin/sync-all-repositories and /admin/pull-all-metrics
+  # on a timer. Use a SYSTEM API key (created via
+  # scripts/create_system_api_key.py, never via HTTP) as SCHEDULER_API_KEY
+  # to sync every organization from one CronJob; an org-scoped key (created
+  # via POST /api/v1/api-keys) syncs only that one org. System keys are the
+  # right choice for a real multi-tenant deployment.
+  enabled: true
+  syncSchedule: "0 */6 * * *"    # every 6 hours
+  metricsSchedule: "*/15 * * * *" # every 15 minutes
+  # SCHEDULER_API_KEY must exist in the secret named by `secretRef` above —
+  # run scripts/create_system_api_key.py after first deploy, then add the
+  # printed key to the secret and restart the CronJobs.

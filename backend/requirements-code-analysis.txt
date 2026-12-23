@@ -1,0 +1,5 @@
+# Only needed to analyze JS/TS/Go files — Python analysis uses the
+# standard library `ast` module and needs nothing extra. Install with:
+#   pip install -r requirements-code-analysis.txt --break-system-packages
+tree-sitter==0.21.3
+tree-sitter-languages==1.10.2

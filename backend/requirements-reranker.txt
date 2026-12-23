@@ -1,0 +1,5 @@
+# Only needed when RERANKER_MODE=cross_encoder in .env — pulls in torch,
+# which is a large dependency (~1-2GB with CUDA builds) most deployments of
+# this MVP don't need. Install with:
+#   pip install -r requirements-reranker.txt --break-system-packages
+sentence-transformers==3.2.1
